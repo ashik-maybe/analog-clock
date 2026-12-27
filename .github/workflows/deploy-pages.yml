@@ -19,13 +19,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bun run build
+
+      - name: Build Blood toolchain image
+        run: docker build -t blood:0.0.23 -f blood-clock/Containerfile blood-clock
+
+      - name: Blood gates
+        run: |
+          docker run --rm --entrypoint bash \
+            -v "$PWD":/work \
+            -w /work/blood-clock \
+            blood:0.0.23 -c 'blood test && blood check && blood lint'
+
+      - name: Build Blood Wasm site
+        run: |
+          docker run --rm --entrypoint bash \
+            -v "$PWD":/work \
+            -w /work \
+            blood:0.0.23 blood-clock/build-web.sh
+
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: blood-clock/dist
 
   deploy:
     needs: build
