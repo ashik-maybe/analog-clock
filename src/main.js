@@ -83,13 +83,36 @@
 
                 /* ================= movement: quartz step (1Hz) ================= */
                 let booting = !RM;
+                let secAngle = 0;
+                let prevSec = null;
+                function snapSecondTo(targetDeg) {
+                    const prev = hSec.style.transition;
+                    hSec.style.transition = "none";
+                    hSec.style.transform = `rotate(${targetDeg.toFixed(2)}deg)`;
+                    void hSec.offsetHeight;
+                    hSec.style.transition = prev;
+                }
                 function setHands(now) {
                     const s = now.getSeconds();
                     const m = now.getMinutes() + s / 60;
                     const h = (now.getHours() % 12) + m / 60;
                     hHour.style.transform = `rotate(${(h * 30).toFixed(3)}deg)`;
                     hMin.style.transform = `rotate(${(m * 6).toFixed(3)}deg)`;
-                    hSec.style.transform = `rotate(${(s * 6).toFixed(2)}deg)`;
+                    if (prevSec === null) {
+                        secAngle = s * 6;
+                    } else {
+                        const delta = (s - prevSec + 60) % 60;
+                        if (delta === 1) {
+                            secAngle += 6;
+                        } else if (delta !== 0) {
+                            secAngle = s * 6;
+                            snapSecondTo(secAngle);
+                            prevSec = s;
+                            return;
+                        }
+                    }
+                    prevSec = s;
+                    hSec.style.transform = `rotate(${secAngle.toFixed(2)}deg)`;
                 }
 
                 /* ================= formatters ================= */
