@@ -1,0 +1,213 @@
+namespace analogclock.clock
+
+@derive(Copy, Eq)
+pub struct TimeParts {
+    pub year: i64
+    pub month: u64
+    pub day: u64
+    pub weekday: u64
+    pub hour: u64
+    pub minute: u64
+    pub second: u64
+    pub ms: u64
+}
+
+@derive(Copy)
+pub struct SecondHand {
+    pub deg: f64
+    pub prev_sec: u64
+    pub started: bool
+}
+
+@derive(Copy)
+pub struct StepResult {
+    pub hand: SecondHand
+    pub snapped: bool
+}
+
+@derive(Copy, Eq)
+pub enum Theme {
+    Light
+    Dark
+}
+
+priv fn div_floor_i64(a: i64, b: i64) -> i64 {
+    std.i64.div_floor(a, b)
+}
+
+priv fn rem_floor_i64(a: i64, b: i64) -> i64 {
+    std.i64.rem_floor(a, b)
+}
+
+pub fn from_epoch_ms(epoch_ms: u64, tz_offset_min: i32) -> TimeParts {
+    let local_ms: i64 = epoch_ms.to_i64() + tz_offset_min.to_i64() * 60000
+    let day_ms: i64 = 86400000
+    let total_days: i64 = div_floor_i64(local_ms, day_ms)
+    let tod_ms: i64 = rem_floor_i64(local_ms, day_ms)
+
+    let tod: u64 = tod_ms.to_u64()
+    let ms: u64 = tod % 1000
+    let total_sec: u64 = tod / 1000
+    let second: u64 = total_sec % 60
+    let total_min: u64 = total_sec / 60
+    let minute: u64 = total_min % 60
+    let hour: u64 = total_min / 60
+
+    civil_from_days(total_days, weekday_from_days(total_days), hour, minute, second, ms)
+}
+
+priv fn weekday_from_days(days: i64) -> u64 {
+    rem_floor_i64(days + 4, 7).to_u64()
+}
+
+priv fn civil_from_days(days: i64, weekday: u64, hour: u64, minute: u64, second: u64, ms: u64) -> TimeParts {
+    let z: i64 = days + 719468
+    let era: i64 = div_floor_i64(z, 146097)
+    let doe: i64 = z - era * 146097
+    let yoe: i64 = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let y0: i64 = yoe + era * 400
+    let doy: i64 = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp: i64 = (5 * doy + 2) / 153
+    let day: u64 = (doy - (153 * mp + 2) / 5 + 1).to_u64()
+    let month: u64 = if mp < 10 { (mp + 3).to_u64() } else { (mp - 9).to_u64() }
+    let year: i64 = if month <= 2 { y0 + 1 } else { y0 }
+    TimeParts {
+        year: year,
+        month: month,
+        day: day,
+        weekday: weekday,
+        hour: hour,
+        minute: minute,
+        second: second,
+        ms: ms,
+    }
+}
+
+pub fn hour_deg(p: TimeParts) -> f64 {
+    let hour12: f64 = (p.hour % 12).to_f64()
+    let minute: f64 = p.minute.to_f64()
+    let second: f64 = p.second.to_f64()
+    (hour12 + minute / 60.0 + second / 3600.0) * 30.0
+}
+
+pub fn minute_deg(p: TimeParts) -> f64 {
+    let minute: f64 = p.minute.to_f64()
+    let second: f64 = p.second.to_f64()
+    (minute + second / 60.0) * 6.0
+}
+
+pub fn second_deg_base(p: TimeParts) -> f64 {
+    p.second.to_f64() * 6.0
+}
+
+pub fn step(h: SecondHand, sec: u64) -> StepResult {
+    if !h.started {
+        return StepResult {
+            hand: SecondHand { deg: sec.to_f64() * 6.0, prev_sec: sec, started: true },
+            snapped: true,
+        }
+    }
+    if sec == h.prev_sec {
+        return StepResult {
+            hand: h,
+            snapped: false,
+        }
+    }
+    let delta: u64 = (sec + 60 - h.prev_sec % 60) % 60
+    if delta == 1 {
+        return StepResult {
+            hand: SecondHand { deg: h.deg + 6.0, prev_sec: sec, started: true },
+            snapped: false,
+        }
+    }
+    StepResult {
+        hand: SecondHand { deg: sec.to_f64() * 6.0, prev_sec: sec, started: true },
+        snapped: true,
+    }
+}
+
+pub fn resolve_theme(stored: Option<str>, system_dark: bool) -> Theme {
+    let .Some(v) = stored else {
+        return theme_from_system(system_dark)
+    }
+    if v == "dark" {
+        return Theme.Dark
+    }
+    if v == "light" {
+        return Theme.Light
+    }
+    theme_from_system(system_dark)
+}
+
+priv fn theme_from_system(system_dark: bool) -> Theme {
+    if system_dark {
+        Theme.Dark
+    } else {
+        Theme.Light
+    }
+}
+
+pub fn weekday_short(w: u64) -> str {
+    match w {
+        0 => "Sun"
+        1 => "Mon"
+        2 => "Tue"
+        3 => "Wed"
+        4 => "Thu"
+        5 => "Fri"
+        6 => "Sat"
+        _ => "???"
+    }
+}
+
+pub fn month_short(m: u64) -> str {
+    match m {
+        1 => "Jan"
+        2 => "Feb"
+        3 => "Mar"
+        4 => "Apr"
+        5 => "May"
+        6 => "Jun"
+        7 => "Jul"
+        8 => "Aug"
+        9 => "Sep"
+        10 => "Oct"
+        11 => "Nov"
+        12 => "Dec"
+        _ => "???"
+    }
+}
+
+priv fn push_padded2(mut out: str, n: u64) {
+    if n < 10 {
+        out.push("0")
+    }
+    std.text.push_u64(mut out, n)
+}
+
+pub fn time_text(p: TimeParts, weekday_name: str, month_name: str, use_12h: bool) -> str {
+    let out: str = ""
+    out.push(weekday_name)
+    out.push(" · ")
+    out.push(month_name)
+    out.push(" ")
+    std.text.push_u64(mut out, p.day)
+    out.push(" · ")
+    if use_12h {
+        let h: u64 = p.hour % 12
+        let h12: u64 = if h == 0 { 12 } else { h }
+        push_padded2(mut out, h12)
+        out.push(":")
+        push_padded2(mut out, p.minute)
+        if p.hour < 12 {
+            out.push(" AM")
+        } else {
+            out.push(" PM")
+        }
+    } else {
+        push_padded2(mut out, p.hour)
+        out.push(":")
+        push_padded2(mut out, p.minute)
+    }
+    out
+}
