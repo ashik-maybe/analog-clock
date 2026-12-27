@@ -410,8 +410,9 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
     let min_dim = min_f32(vw, vh)
     // Responsive: fit mobile and desktop; leave room for padding.
     let clock_size = clamp_f32(min_dim * 0.78, 220.0, min_f32(540.0, min_dim - 24.0))
-    let lip_inset = clock_size * 0.034
-    let dial_inset = clock_size * 0.046
+    let bezel_inset = clock_size * 0.018
+    let lip_inset = clock_size * 0.052
+    let dial_inset = clock_size * 0.064
 
     let root_style = v.style(ui.Style {
         bg: .Some(bg)
@@ -453,11 +454,13 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
                 scale: sc
             })
             v.stack("clock-wrap", ui.Box { w: ui.Sizing.Fixed { pt: clock_size }, h: ui.Sizing.Fixed { pt: clock_size }, style: clock_wrap_style }, |mut v| {
-                // bezel
-                v.rect("bezel", ui.Box {
-                    w: ui.Sizing.Fixed { pt: clock_size }
-                    h: ui.Sizing.Fixed { pt: clock_size }
-                    style: clock_outer
+                // bezel (slightly inset to reduce clip risk)
+                v.stack("bezel-wrap", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, align: ui.Align.Center, justify: ui.Justify.Center }, |mut v| {
+                    v.rect("bezel", ui.Box {
+                        w: ui.Sizing.Fixed { pt: clock_size - bezel_inset * 2.0 }
+                        h: ui.Sizing.Fixed { pt: clock_size - bezel_inset * 2.0 }
+                        style: clock_outer
+                    })
                 })
                 // lip
                 v.stack("lip-wrap", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, align: ui.Align.Center, justify: ui.Justify.Center }, |mut v| {
