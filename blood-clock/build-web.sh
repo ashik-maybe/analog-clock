@@ -1,27 +1,22 @@
 #!/usr/bin/env bash
-# PR3: build the Blood ui.web analog-clock skeleton into a static dist/.
+# Build the Blood analog-clock static site into dist/.
 # Runs INSIDE the blood toolchain container (blood:0.0.23).
 #
 # Usage (from repo root, repo mounted at /work):
 #   podman run --rm --entrypoint bash \
 #     -v "$PWD":/work:z \
-#     -v /tmp/opencode/blood-cache:/root/.cache/blood:z \
 #     -w /work blood:0.0.23 blood-clock/build-web.sh
 # (The image ENTRYPOINT is `blood`, so override with --entrypoint bash.)
 #
-# Gates (run inside same container/workdir /work/blood-clock):
-#   blood test --engine vm   # 17 tests pass. VM engine: native `blood test`
-#                            # refuses all tests because the ui dep pulls in
-#                            # Wayland/XCB FFI c_sources that the lean runtime
-#                            # image cannot link natively; wasm is the shipping
-#                            # target and VM execution covers the pure logic.
+# Gates (run inside same container, workdir /work/blood-clock):
+#   blood test
 #   blood check
 #   blood lint
 #
-# Re-runnable from a clean dist/ and clean blood cache.
-# Caveat: `blood pkg fetch` needs git + network (Blood package registry uses git).
-# This script installs git in the ephemeral container if missing (reproducible, no
-# image change; image-size delta N/A because it is not baked into the Containerfile).
+# The Blood wasm (dist/surface.wasm) exports the clock core from clock.blood
+# (civil time, hand angles, cumulative second stepping, theme resolution);
+# web/clock.js is a thin DOM shell that calls those exports per tick.
+# No package dependencies, so no pkg fetch / git / network is needed.
 set -euo pipefail
 
 export PATH="/opt/blood/bin:$PATH"
@@ -34,37 +29,38 @@ if ! command -v blood >/dev/null 2>&1; then
   exit 1
 fi
 
-# blood pkg fetch requires git. Install in this ephemeral container if absent.
-if ! command -v git >/dev/null 2>&1; then
-  echo "==> installing git (ephemeral, for blood pkg fetch)"
-  apt-get update >/tmp/blood-apt.log
-  apt-get install -y --no-install-recommends git ca-certificates >/tmp/blood-apt-install.log
-  rm -rf /var/lib/apt/lists/*
-fi
-
 echo "==> blood version"
 blood --version
 
-echo "==> fetching deps (git+network; uses package.lock pins)"
-blood pkg fetch
-
 echo "==> clean dist/"
 rm -rf dist
-mkdir -p dist/host
+mkdir -p dist/icons
 
 echo "==> build wasm (cdylib, wasm32-unknown-unknown)"
-# Output name is surface.wasm to match vendored host.js loader (see web/VENDORED.md).
 blood build analogclock --cdylib --target wasm32-unknown-unknown -o dist/surface.wasm
 
-echo "==> copy vendored web assets"
+echo "==> copy web shell assets"
 cp web/index.html dist/index.html
-cp web/host/abi.js web/host/trap.js web/host/host.js web/host/window.js web/host/render.js web/host/editor.js dist/host/
-# render.js resolves ui.wgsl relative to itself (import.meta.url), so place it next to host JS.
-cp web/ui.wgsl dist/host/ui.wgsl
-# Keep a root copy too (harmless; documents the asset).
-cp web/ui.wgsl dist/ui.wgsl
+cp web/style.css dist/style.css
+cp web/clock.js dist/clock.js
+cp web/manifest.webmanifest dist/manifest.webmanifest
+cp -r web/icons/. dist/icons/
+
+echo "==> generate service worker precache (dist/sw.js)"
+( cd dist && find . -type f ! -name 'sw.js' -print | sed 's|^\./|/analog-clock/|' ; printf '/analog-clock/\n/analog-clock/index.html\n' ) | sort -u > /tmp/precache.txt
+arr="["
+sep=""
+while IFS= read -r u; do
+  [ -z "$u" ] && continue
+  arr="${arr}${sep}\"${u}\""
+  sep=","
+done < /tmp/precache.txt
+arr="${arr}]"
+sed "s|__PRECACHE_URLS__|${arr}|" web/sw.js > dist/sw.js
+echo "precache entries: $(wc -l < /tmp/precache.txt)"
+cat /tmp/precache.txt | sed 's/^/  /'
 
 echo "==> artifact sizes"
-ls -lh dist/surface.wasm dist/index.html dist/ui.wgsl dist/host/host.js dist/host/window.js
+ls -lh dist/surface.wasm dist/index.html dist/style.css dist/clock.js dist/sw.js
 echo "==> dist total"
 du -sh dist

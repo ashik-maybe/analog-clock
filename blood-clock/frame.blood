@@ -1,153 +1,55 @@
-/// Thin Wasm export wrapper binding the analog clock `Model` / `Msg` to `ui.web.Surface`.
-/// Adapted from Blood ui-preview frame.blood (v0.0.23, f3fc22cb0bea); see web/VENDORED.md.
+/// Blood Wasm core exports for the analog clock shell (web/clock.js).
+/// Civil-time conversion, hand angles, cumulative second stepping, and theme
+/// resolution live in clock.blood (analogclock.clock); these flat exports are
+/// the ABI the JS shell calls per tick. Zero imports.
 namespace analogclock
 
-struct State {
-    model: Model
-    surface: ui.web.Surface<Msg>
+@derive(Copy)
+struct SecState {
+    hand: analogclock.clock.SecondHand
+    snapped: bool
 }
 
-@export("open_surface")
-pub fn open_surface(width: f32, height: f32, reduced: bool) -> u64 {
-    std.hot.box_new<State>(State {
-        model: Model {}
-        surface: ui.web.Surface.open<Msg>(width, height, reduced)
+@export("clock_hour_deg")
+pub fn clock_hour_deg(epoch_ms: u64, tz_offset_min: i32) -> f64 {
+    analogclock.clock.hour_deg(analogclock.clock.from_epoch_ms(epoch_ms, tz_offset_min))
+}
+
+@export("clock_minute_deg")
+pub fn clock_minute_deg(epoch_ms: u64, tz_offset_min: i32) -> f64 {
+    analogclock.clock.minute_deg(analogclock.clock.from_epoch_ms(epoch_ms, tz_offset_min))
+}
+
+@export("clock_step_open")
+pub fn clock_step_open() -> u64 {
+    std.hot.box_new<SecState>(SecState {
+        hand: analogclock.clock.SecondHand { deg: 0.0, prev_sec: 0u64, started: false }
+        snapped: true
     })
 }
 
-@export("close_surface")
-pub fn close_surface(handle: u64) -> bool {
-    std.hot.try_box_drop<State>(handle)
+@export("clock_step")
+pub fn clock_step(handle: u64, sec: u64) -> f64 {
+    let .Some(st) = std.hot.try_box_take<SecState>(handle) else { return 0.0 }
+    defer { std.hot.box_put<SecState>(handle, move st) }
+    let r = analogclock.clock.step(st.hand, sec)
+    st.hand = r.hand
+    st.snapped = r.snapped
+    st.hand.deg
 }
 
-@export("step_surface")
-pub fn step_surface(
-    handle: u64, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32, mut header: [u32],
-) -> u32 {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
-    defer { std.hot.box_put<State>(handle, move s) }
-    let h = s.surface.step_with(mut s.model, now_ns, kind, mods, a, b, draw, on)
-    ui.web.write_header(h, mut header)
+@export("clock_was_snapped")
+pub fn clock_was_snapped(handle: u64) -> bool {
+    let .Some(st) = std.hot.try_box_take<SecState>(handle) else { return false }
+    defer { std.hot.box_put<SecState>(handle, move st) }
+    st.snapped
 }
 
-// PR3 addition: host pushes wall-clock + theme inputs into the model before stepping.
-// flags bit0=system_dark, bit1=use_12h (packed to avoid bool-param lint finding).
-// Returns false on bad handle.
-@export("set_host")
-pub fn set_host(handle: u64, epoch_ms: u64, tz_offset_min: i32, stored_theme_code: i32, flags: i32) -> bool {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
-    defer { std.hot.box_put<State>(handle, move s) }
-    s.model.epoch_ms = epoch_ms
-    s.model.tz_offset_min = tz_offset_min
-    s.model.stored_theme_code = stored_theme_code
-    s.model.system_dark = (flags & 1) != 0
-    s.model.use_12h = (flags & 2) != 0
-    true
-}
-
-@export("edit_surface")
-pub fn edit_surface(
-    handle: u64, id: u64, time_ns: u64, basis: u64, command: u32, anchor: u32, caret: u32, data: [u8],
-) -> bool {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
-    defer { std.hot.box_put<State>(handle, move s) }
-    s.surface.edit_with(mut s.model, id, time_ns, basis, command, anchor, caret, data, draw, on)
-}
-
-// Reborrow `out` as `out[0u64..len]` so its scope ends before `defer` restores `s`
-// (all `Surface.copy_*` planes hold plain `Copy` values, never views into `s`).
-@export("read_surface_text")
-pub fn read_surface_text(handle: u64, mut out: [u8]) -> u32 {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
-    defer { std.hot.box_put<State>(handle, move s) }
-    let len = out.len()
-    s.surface.copy_text(mut out[0u64..len])
-}
-
-@export("read_surface_quads")
-pub fn read_surface_quads(handle: u64, mut out: [ui.engine.QuadInst]) -> u32 {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
-    defer { std.hot.box_put<State>(handle, move s) }
-    let len = out.len()
-    s.surface.copy_quads(mut out[0u64..len])
-}
-
-@export("read_surface_tris")
-pub fn read_surface_tris(handle: u64, mut out: [ui.engine.TriInst]) -> u32 {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
-    defer { std.hot.box_put<State>(handle, move s) }
-    let len = out.len()
-    s.surface.copy_tris(mut out[0u64..len])
-}
-
-@export("read_surface_icons")
-pub fn read_surface_icons(handle: u64, mut out: [ui.engine.IconRun]) -> u32 {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
-    defer { std.hot.box_put<State>(handle, move s) }
-    let len = out.len()
-    s.surface.copy_icons(mut out[0u64..len])
-}
-
-@export("read_surface_runs")
-pub fn read_surface_runs(handle: u64, mut out: [ui.engine.TextRun]) -> u32 {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
-    defer { std.hot.box_put<State>(handle, move s) }
-    let len = out.len()
-    s.surface.copy_runs(mut out[0u64..len])
-}
-
-@export("read_surface_glyphs")
-pub fn read_surface_glyphs(handle: u64, mut out: [ui.engine.GlyphInst]) -> u32 {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
-    defer { std.hot.box_put<State>(handle, move s) }
-    let len = out.len()
-    s.surface.copy_glyphs(mut out[0u64..len])
-}
-
-@export("read_surface_strokes")
-pub fn read_surface_strokes(handle: u64, mut out: [ui.engine.StrokeInst]) -> u32 {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
-    defer { std.hot.box_put<State>(handle, move s) }
-    let len = out.len()
-    s.surface.copy_strokes(mut out[0u64..len])
-}
-
-@export("read_surface_images")
-pub fn read_surface_images(handle: u64, mut out: [ui.engine.ImageInst]) -> u32 {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
-    defer { std.hot.box_put<State>(handle, move s) }
-    let len = out.len()
-    s.surface.copy_images(mut out[0u64..len])
-}
-
-@export("read_surface_clips")
-pub fn read_surface_clips(handle: u64, mut out: [ui.engine.ClipRect]) -> u32 {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
-    defer { std.hot.box_put<State>(handle, move s) }
-    let len = out.len()
-    s.surface.copy_clips(mut out[0u64..len])
-}
-
-@export("read_surface_controls")
-pub fn read_surface_controls(handle: u64, mut out: [ui.engine.A11yNode]) -> u32 {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
-    defer { std.hot.box_put<State>(handle, move s) }
-    let len = out.len()
-    s.surface.copy_controls(mut out[0u64..len])
-}
-
-@export("read_surface_names")
-pub fn read_surface_names(handle: u64, mut out: [u8]) -> u32 {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
-    defer { std.hot.box_put<State>(handle, move s) }
-    let len = out.len()
-    s.surface.copy_names(mut out[0u64..len])
-}
-
-@export("read_surface_surfaces")
-pub fn read_surface_surfaces(handle: u64, mut out: [ui.web.SurfaceWire]) -> u32 {
-    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
-    defer { std.hot.box_put<State>(handle, move s) }
-    let len = out.len()
-    s.surface.copy_surfaces(mut out[0u64..len])
+@export("clock_resolve_theme")
+pub fn clock_resolve_theme(stored_code: i32, system_dark: bool) -> i32 {
+    let stored: Option<str> = if stored_code == 1 { .Some("light") } else if stored_code == 2 { .Some("dark") } else { .None }
+    match analogclock.clock.resolve_theme(stored, system_dark) {
+        analogclock.clock.Theme.Dark => 1
+        analogclock.clock.Theme.Light => 0
+    }
 }
