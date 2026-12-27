@@ -20,23 +20,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache Blood package cache
-        uses: actions/cache@v4
-        with:
-          path: .cache/blood
-          key: blood-${{ runner.os }}-${{ hashFiles('blood-clock/package.lock') }}
-          restore-keys: |
-            blood-${{ runner.os }}-
-
       - name: Build Blood toolchain image
         run: docker build -t blood:0.0.23 -f blood-clock/Containerfile blood-clock
 
-      - name: Build Blood Wasm site
+      - name: Blood gates
         run: |
-          mkdir -p .cache/blood
           docker run --rm --entrypoint bash \
             -v "$PWD":/work \
-            -v "$PWD/.cache/blood":/root/.cache/blood \
+            -w /work/blood-clock \
+            blood:0.0.23 -c 'blood test && blood check && blood lint'
+
+      - name: Build Blood Wasm site
+        run: |
+          docker run --rm --entrypoint bash \
+            -v "$PWD":/work \
             -w /work \
             blood:0.0.23 blood-clock/build-web.sh
 

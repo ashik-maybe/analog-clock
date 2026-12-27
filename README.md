@@ -1,60 +1,65 @@
 # Analog Clock
 
-A self-contained analog clock web app.
+A self-contained analog clock web app (PWA) deployed at
+<https://ashik-maybe.github.io/analog-clock/>.
 
-## Blood rewrite (current)
+The clock logic is written in [Blood](https://github.com/anomalyco/blood) and
+compiled to WebAssembly; a thin DOM shell renders it with the original
+markup/CSS, unchanged.
 
-The active implementation lives in `blood-clock/` and is built with [Blood](https://github.com/anomalyco/blood).
+## How it works
 
-- **Architecture:** a Blood/Wasm core (`blood-clock/clock.blood`, `frame.blood`, `main.blood`) rendered through the `ui.web` host (`blood-clock/web/host/*` + `ui.wgsl`). The build produces a static site (`dist/`) served under `/analog-clock/` (GitHub Pages project path).
-- **Build output:** `dist/surface.wasm` (Wasm cdylib) plus vendored host HTML/JS/WGSL assets.
+- `blood-clock/clock.blood` — pure clock logic: civil time from epoch-ms +
+  timezone offset, hour/minute hand angles, cumulative second-hand stepping
+  (no backwards spin at minute boundaries), theme resolution (stored choice >
+  system, invalid stored values fall back to system), and time-text formatting.
+- `blood-clock/frame.blood` — flat Wasm exports the shell calls per tick:
+  `clock_hour_deg`, `clock_minute_deg`, `clock_step_open` / `clock_step` /
+  `clock_was_snapped`, `clock_resolve_theme`. Zero imports, 14K module.
+- `blood-clock/web/clock.js` — thin shell: loads `surface.wasm`, calls the
+  Blood exports each tick, applies hand transforms, theme button/`T` key,
+  `document.title` + screen-reader time text, and service-worker registration.
+  A pure-JS fallback remains only if the wasm fails to load.
+- `blood-clock/web/` — `index.html` / `style.css` (original app markup/CSS
+  verbatim), `sw.js` template, manifest and icons.
 
-### Local build (Podman container)
-
-The toolchain is containerized; no Blood install is required on the host. From the repo root:
+## Build (containerized, no Blood on the host)
 
 ```sh
-# Build the lean Blood toolchain image (Docker also works: docker build ...)
 podman build -t blood:0.0.23 -f blood-clock/Containerfile blood-clock
 
-# Build the static site into blood-clock/dist/
-mkdir -p /tmp/opencode/blood-cache
 podman run --rm --entrypoint bash \
   -v "$PWD":/work:z \
-  -v /tmp/opencode/blood-cache:/root/.cache/blood:z \
   -w /work \
   blood:0.0.23 blood-clock/build-web.sh
 ```
 
-`blood-clock/build-web.sh` runs inside the container, fetches pinned deps (`blood pkg fetch`), and emits `blood-clock/dist/`.
+This emits the static site into `blood-clock/dist/` (including a generated
+`sw.js` whose precache list is built from the actual dist files). Serve it
+under `/analog-clock/` locally to mirror production asset paths.
 
-### Local checks (inside the container)
-
-Run from the repo root with the same image/mounts (workdir `/work/blood-clock`):
+## Checks
 
 ```sh
 podman run --rm --entrypoint bash \
   -v "$PWD":/work:z \
-  -v /tmp/opencode/blood-cache:/root/.cache/blood:z \
   -w /work/blood-clock \
-  blood:0.0.23 -lc 'blood test --engine vm && blood check && blood lint'
+  blood:0.0.23 -c 'blood test && blood check && blood lint'
 ```
-
-Notes: `blood test --engine vm` runs the pure logic tests under the VM engine. Native `blood test` is not used here because the `ui` dependency pulls FFI c_sources that the lean runtime image cannot link natively; the Wasm build is the shipping target.
 
 ## Deployment
 
-GitHub Actions (`.github/workflows/deploy-pages.yml`) builds the Blood container image, runs `blood-clock/build-web.sh`, and deploys `blood-clock/dist/` to GitHub Pages on pushes to `main` (or manual dispatch). The site is served at `https://ashik-maybe.github.io/analog-clock/`.
+GitHub Actions (`.github/workflows/deploy-pages.yml`) builds the Blood
+container image with Docker, runs the Blood gates, builds the site, and
+deploys `blood-clock/dist/` to GitHub Pages on pushes to `main` (or manual
+dispatch). HTTPS is required for the PWA/service worker.
 
-## Legacy Vite/PWA app (fallback/reference)
+Rollback is a single revert of the cutover commit.
 
-The previous Vite + PWA implementation remains in the repo as fallback/reference (not deployed by the Pages workflow). Its source/assets include `index.html`, `src/`, `public/` (manifest, service worker, icons), and the Vite/Bun config.
+## PWA notes
 
-```sh
-bun install
-bun run dev
-bun run build
-bun run preview
-```
-
-Bump `CACHE_VERSION` in `public/sw.js` whenever precached HTML/manifest/icons change. Service worker registers only in production builds.
+`blood-clock/web/sw.js` is a template: `build-web.sh` replaces
+`__PRECACHE_URLS__` with the generated dist file list and writes
+`dist/sw.js` (cache `cache-clock-blood-v1`). Bump the cache name in the
+template whenever precached assets change. The service worker registers only
+on non-localhost hosts, so local development is never served stale assets.
