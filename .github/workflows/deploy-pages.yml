@@ -24,7 +24,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/blood
-          key: blood-${{ runner.os }}-${{ hashFiles('blood-clock/package.lock') }}
+          key: blood-${{ runner.os }}-${{ hashFiles('blood-clock/package.lock', 'blood-clock/uiweb/package.lock') }}
           restore-keys: |
             blood-${{ runner.os }}-
 
@@ -40,19 +40,28 @@ jobs:
             -w /work/blood-clock \
             blood:0.0.23 -c 'export PATH=/opt/blood/bin:$PATH; blood test && blood check && blood lint'
 
-      - name: Build Blood Wasm site
+      - name: Blood ui.web gates
         run: |
           mkdir -p .cache/blood
           docker run --rm --entrypoint bash \
             -v "$PWD":/work \
             -v "$PWD/.cache/blood":/root/.cache/blood \
-            -w /work/blood-clock \
-            blood:0.0.23 -c 'export PATH=/opt/blood/bin:$PATH; ./build-web.sh'
+            -w /work/blood-clock/uiweb \
+            blood:0.0.23 -c 'export PATH=/opt/blood/bin:$PATH; (command -v git >/dev/null || (apt-get update >/tmp/apt.log && apt-get install -y --no-install-recommends git ca-certificates >/tmp/apt2.log)); blood pkg fetch && blood test --engine vm && blood check && blood lint'
+
+      - name: Build Blood ui.web site
+        run: |
+          mkdir -p .cache/blood
+          docker run --rm --entrypoint bash \
+            -v "$PWD":/work \
+            -v "$PWD/.cache/blood":/root/.cache/blood \
+            -w /work \
+            blood:0.0.23 blood-clock/build-uiweb.sh
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: blood-clock/dist
+          path: blood-clock/dist-uiweb
 
   deploy:
     needs: build
