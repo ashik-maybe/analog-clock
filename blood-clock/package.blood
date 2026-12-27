@@ -1,8 +1,4 @@
 Package {
     name: "analogclock"
-    deps: [
-        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
-        Dep { name: "ui.web", source: .Blood }
-    ]
-    ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "set_host", "read_surface_text", "read_surface_quads", "read_surface_tris", "read_surface_icons", "read_surface_runs", "read_surface_glyphs", "read_surface_strokes", "read_surface_images", "read_surface_clips", "read_surface_controls", "read_surface_names", "read_surface_surfaces"] }
+    ffi: Ffi { symbols: ["clock_hour_deg", "clock_minute_deg", "clock_step_open", "clock_step", "clock_was_snapped", "clock_resolve_theme"] }
 }
