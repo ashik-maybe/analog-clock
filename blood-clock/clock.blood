@@ -211,3 +211,84 @@ pub fn time_text(p: TimeParts, weekday_name: str, month_name: str, use_12h: bool
     }
     out
 }
+
+pub fn tick_is_major(i: u64) -> bool {
+    i % 5 == 0
+}
+
+pub fn tick_len_cqw(i: u64) -> f64 {
+    if tick_is_major(i) { 3.0 } else { 2.6 }
+}
+
+pub fn tick_width_cqw(i: u64) -> f64 {
+    if tick_is_major(i) { 3.2 } else { 0.8 }
+}
+
+pub fn tick_angle_deg(i: u64) -> f64 {
+    i.to_f64() * 6.0
+}
+
+pub fn tick_translate_y_cqw(i: u64) -> f64 {
+    43.0 - tick_len_cqw(i) / 2.0
+}
+
+priv fn deg_to_rad(deg: f64) -> f64 {
+    deg * 3.14159265358979323846 / 180.0
+}
+
+priv fn sin_rad(x: f64) -> f64 {
+    let pi_v: f64 = 3.14159265358979323846
+    let tau: f64 = 6.28318530717958647692
+    let r = x
+    while r > pi_v { r = r - tau }
+    while r < (0.0 - pi_v) { r = r + tau }
+    let r2: f64 = r * r
+    let term = r
+    let sum = r
+    let n: u64 = 1
+    while n < 12 {
+        let d: f64 = ((2 * n) * (2 * n + 1)).to_f64()
+        term = term * (0.0 - r2) / d
+        sum = sum + term
+        n = n + 1
+    }
+    sum
+}
+
+priv fn cos_rad(x: f64) -> f64 {
+    let pi_v: f64 = 3.14159265358979323846
+    let tau: f64 = 6.28318530717958647692
+    let r = x
+    while r > pi_v { r = r - tau }
+    while r < (0.0 - pi_v) { r = r + tau }
+    let r2: f64 = r * r
+    let term = 1.0
+    let sum = 1.0
+    let n: u64 = 1
+    while n < 12 {
+        let d: f64 = ((2 * n - 1) * (2 * n)).to_f64()
+        term = term * (0.0 - r2) / d
+        sum = sum + term
+        n = n + 1
+    }
+    sum
+}
+
+pub fn numeral_x_cqw(i: u64) -> f64 {
+    let deg: f64 = i.to_f64() * 30.0
+    sin_rad(deg_to_rad(deg)) * 33.5
+}
+
+pub fn numeral_y_cqw(i: u64) -> f64 {
+    let deg: f64 = i.to_f64() * 30.0
+    0.0 - cos_rad(deg_to_rad(deg)) * 33.5
+}
+
+pub fn next_tick_delay_ms(epoch_ms: u64) -> u64 {
+    1000 - (epoch_ms % 1000) + 20
+}
+
+pub fn minute_key(epoch_ms: u64, tz_offset_min: i32) -> i64 {
+    let p = from_epoch_ms(epoch_ms, tz_offset_min)
+    p.year * 100000000 + p.month.to_i64() * 1000000 + p.day.to_i64() * 10000 + p.hour.to_i64() * 100 + p.minute.to_i64()
+}
