@@ -1,14 +1,34 @@
-const CACHE_VERSION = 'clock-blood-v1';
+const CACHE_VERSION = 'clock-v2';
 const CACHE_NAME = `cache-${CACHE_VERSION}`;
 
-// Generated at build time by build-web.sh (sorted, excludes sw.js itself).
-const REQUIRED_PRECACHE = __PRECACHE_URLS__;
+const REQUIRED_PRECACHE = [
+  '/analog-clock/',
+  '/analog-clock/index.html',
+  '/analog-clock/manifest.webmanifest',
+];
+
+const OPTIONAL_PRECACHE = [
+  '/analog-clock/icons/icon-192.png',
+  '/analog-clock/icons/icon-512.png',
+  '/analog-clock/icons/maskable-192.png',
+  '/analog-clock/icons/maskable-512.png',
+  '/analog-clock/icons/apple-touch-icon.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
       await cache.addAll(REQUIRED_PRECACHE);
+      await Promise.all(
+        OPTIONAL_PRECACHE.map(async (url) => {
+          try {
+            await cache.add(url);
+          } catch (_err) {
+            // Ignore non-critical icon precache failures.
+          }
+        })
+      );
       await self.skipWaiting();
     })()
   );
