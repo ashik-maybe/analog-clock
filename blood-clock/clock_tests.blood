@@ -220,3 +220,101 @@ test "angles at known time" {
     assert approx(minute_deg(r), 3.0)
     assert approx(hour_deg(r), 0.25)
 }
+
+test "tick geometry" {
+    assert tick_is_major(0) == true
+    assert tick_is_major(5) == true
+    assert tick_is_major(15) == true
+    assert tick_is_major(1) == false
+    assert tick_is_major(7) == false
+    assert tick_is_major(59) == false
+
+    assert approx(tick_len_cqw(0), 3.0)
+    assert approx(tick_len_cqw(1), 2.6)
+    assert approx(tick_len_cqw(30), 3.0)
+    assert approx(tick_len_cqw(31), 2.6)
+
+    assert approx(tick_width_cqw(0), 3.2)
+    assert approx(tick_width_cqw(1), 0.8)
+    assert approx(tick_width_cqw(45), 3.2)
+    assert approx(tick_width_cqw(46), 0.8)
+
+    assert approx(tick_angle_deg(0), 0.0)
+    assert approx(tick_angle_deg(1), 6.0)
+    assert approx(tick_angle_deg(15), 90.0)
+    assert approx(tick_angle_deg(59), 354.0)
+
+    assert approx(tick_translate_y_cqw(0), 41.5)
+    assert approx(tick_translate_y_cqw(1), 41.7)
+    assert approx(tick_translate_y_cqw(30), 41.5)
+    assert approx(tick_translate_y_cqw(59), 41.7)
+}
+
+test "numeral geometry cardinals" {
+    // 12 o'clock (i=12 => 360deg): top
+    assert approx(numeral_x_cqw(12), 0.0)
+    assert approx(numeral_y_cqw(12), -33.5)
+    // 3 o'clock (90deg): right
+    assert approx(numeral_x_cqw(3), 33.5)
+    assert approx(numeral_y_cqw(3), 0.0)
+    // 6 o'clock (180deg): bottom
+    assert approx(numeral_x_cqw(6), 0.0)
+    assert approx(numeral_y_cqw(6), 33.5)
+    // 9 o'clock (270deg): left
+    assert approx(numeral_x_cqw(9), -33.5)
+    assert approx(numeral_y_cqw(9), 0.0)
+}
+
+test "numeral geometry diagonals" {
+    let s30: f64 = 16.75
+    let c30: f64 = 29.0118510267787
+
+    // 1 (30deg)
+    assert approx(numeral_x_cqw(1), s30)
+    assert approx(numeral_y_cqw(1), 0.0 - c30)
+    // 2 (60deg)
+    assert approx(numeral_x_cqw(2), c30)
+    assert approx(numeral_y_cqw(2), 0.0 - s30)
+    // 4 (120deg)
+    assert approx(numeral_x_cqw(4), c30)
+    assert approx(numeral_y_cqw(4), s30)
+    // 5 (150deg)
+    assert approx(numeral_x_cqw(5), s30)
+    assert approx(numeral_y_cqw(5), c30)
+    // 7 (210deg)
+    assert approx(numeral_x_cqw(7), 0.0 - s30)
+    assert approx(numeral_y_cqw(7), c30)
+    // 8 (240deg)
+    assert approx(numeral_x_cqw(8), 0.0 - c30)
+    assert approx(numeral_y_cqw(8), s30)
+    // 10 (300deg)
+    assert approx(numeral_x_cqw(10), 0.0 - c30)
+    assert approx(numeral_y_cqw(10), 0.0 - s30)
+    // 11 (330deg)
+    assert approx(numeral_x_cqw(11), 0.0 - s30)
+    assert approx(numeral_y_cqw(11), 0.0 - c30)
+}
+
+test "next tick delay" {
+    assert next_tick_delay_ms(0) == 1020
+    assert next_tick_delay_ms(1) == 1019
+    assert next_tick_delay_ms(999) == 21
+    assert next_tick_delay_ms(1000) == 1020
+    assert next_tick_delay_ms(1500) == 520
+    assert next_tick_delay_ms(1999) == 21
+}
+
+test "minute key" {
+    // 1970-01-01 00:00:00 UTC
+    assert minute_key(0, 0) == 197001010000
+    // 1970-01-01 05:30:00 +05:30
+    assert minute_key(0, 330) == 197001010530
+    // 1969-12-31 12:00:00 -12:00
+    assert minute_key(0, -720) == 196912311200
+    // 2026-12-27 00:00:00 UTC
+    assert minute_key(1798329600000, 0) == 202612270000
+    // same minute, different second/ms
+    assert minute_key(1798329600000, 0) == minute_key(1798329659999, 0)
+    // next minute
+    assert minute_key(1798329660000, 0) == 202612270001
+}

@@ -53,3 +53,48 @@ pub fn clock_resolve_theme(stored_code: i32, system_dark: bool) -> i32 {
         analogclock.clock.Theme.Light => 0
     }
 }
+
+@export("clock_tick_is_major")
+pub fn clock_tick_is_major(i: u64) -> bool {
+    analogclock.clock.tick_is_major(i)
+}
+
+@export("clock_tick_len_cqw")
+pub fn clock_tick_len_cqw(i: u64) -> f64 {
+    analogclock.clock.tick_len_cqw(i)
+}
+
+@export("clock_tick_width_cqw")
+pub fn clock_tick_width_cqw(i: u64) -> f64 {
+    analogclock.clock.tick_width_cqw(i)
+}
+
+@export("clock_tick_angle_deg")
+pub fn clock_tick_angle_deg(i: u64) -> f64 {
+    analogclock.clock.tick_angle_deg(i)
+}
+
+@export("clock_tick_translate_y_cqw")
+pub fn clock_tick_translate_y_cqw(i: u64) -> f64 {
+    analogclock.clock.tick_translate_y_cqw(i)
+}
+
+@export("clock_numeral_x_cqw")
+pub fn clock_numeral_x_cqw(i: u64) -> f64 {
+    analogclock.clock.numeral_x_cqw(i)
+}
+
+@export("clock_numeral_y_cqw")
+pub fn clock_numeral_y_cqw(i: u64) -> f64 {
+    analogclock.clock.numeral_y_cqw(i)
+}
+
+@export("clock_next_tick_delay_ms")
+pub fn clock_next_tick_delay_ms(epoch_ms: u64) -> u64 {
+    analogclock.clock.next_tick_delay_ms(epoch_ms)
+}
+
+@export("clock_minute_key")
+pub fn clock_minute_key(epoch_ms: u64, tz_offset_min: i32) -> i64 {
+    analogclock.clock.minute_key(epoch_ms, tz_offset_min)
+}
