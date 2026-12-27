@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local Time</title>
+<style>
+  * { box-sizing: border-box }
+  :root { color-scheme: dark light; font: 15px/1.5 system-ui, sans-serif; color: #e8e8ec; background: #101012 }
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center; padding: 24px 16px }
+  main { width: min(100%, 560px) }
+  header { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: #a2a2aa; font-size: 12px; font-variant-numeric: tabular-nums; margin-bottom: 10px }
+  #status { color: #e8e8ec; font-weight: 550 }
+  h1 { font-size: 20px; font-weight: 590; letter-spacing: -0.4px; margin: 0 0 12px }
+  #surface { position: relative; margin: 0; overflow: hidden; border-radius: 13px; outline: 1px solid #ffffff18; background: #1b1b1d; box-shadow: 0 6px 24px #0003; min-height: 180px; user-select: none; touch-action: pan-y }
+  canvas, #access, #access-overlay, :is(#access,#access-overlay) button { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+  :is(#access,#access-overlay) input { position: absolute; top: 0; left: 0; pointer-events: auto; user-select: text; touch-action: auto; background: transparent; border: 0; padding: 0 10px; font: 13px system-ui; color: #efeff1; caret-color: #b9d5ff; border-radius: 6px; min-width: 0; box-sizing: border-box; outline: none }
+  #error { color: #ffb6b5; margin-top: 10px; overflow-wrap: anywhere }
+  footer { margin-top: 10px; color: #a2a2aa; font-size: 12px; font-variant-numeric: tabular-nums }
+</style>
+<main>
+  <header><strong id="status" role="status">Loading…</strong><span id="counter"></span></header>
+  <h1>Local Time</h1>
+  <div id="surface" data-height="180" role="group" aria-label="Analog clock preview">
+    <canvas id="back" aria-hidden="true"></canvas>
+    <canvas id="labels" aria-hidden="true"></canvas>
+    <div id="access"></div>
+  </div>
+  <p id="error" role="alert" hidden></p>
+  <footer><span id="stats"></span></footer>
+</main>
+<script type="module" src="./host/host.js"></script>
+</html>
