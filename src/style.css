@@ -104,6 +104,8 @@
                 cursor: pointer;
                 display: grid;
                 place-items: center;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
                 transition:
                     background-color 0.3s,
                     border-color 0.45s,
@@ -347,12 +349,24 @@
                 .clockwrap {
                     animation-duration: 0.01s;
                 }
+                .bg,
+                .clock,
+                .lip,
+                .dial,
+                .tick,
+                .numeral,
+                .hand .blade,
+                .hand .tail,
+                .hand-second .blade,
+                .hand-second .tail,
+                .cap,
+                .icon-btn,
+                .icon-btn .ic,
+                .hand {
+                    transition: none;
+                }
                 .hand-second.step,
                 .hand.boot {
                     transition: filter 0.5s;
-                }
-                .icon-btn,
-                .icon-btn .ic {
-                    transition-duration: 0.01s;
                 }
             }

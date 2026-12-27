@@ -38,6 +38,7 @@
         <div class="bg bg-dark"></div>
 
         <button
+            type="button"
             class="icon-btn"
             id="themeBtn"
             aria-label="Toggle color theme"
@@ -74,7 +75,8 @@
         </button>
 
         <main>
-            <time id="a11yTime" class="sr-only"></time>
+            <h1 class="sr-only">Local Time</h1>
+            <time id="a11yTime" class="sr-only" aria-live="polite" aria-atomic="true"></time>
             <div class="stage">
                 <div class="clockwrap" id="wrap" aria-hidden="true">
                     <div class="clock" id="clock">
